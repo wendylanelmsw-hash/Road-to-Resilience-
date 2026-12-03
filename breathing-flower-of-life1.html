@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Breathing Flower of Life</title>
+<style>
+  :root{ color-scheme: dark; }
+  html, body{
+    margin:0;
+    padding:0;
+    height:100%;
+    background: radial-gradient(circle at center, #14101c 0%, #0a0812 60%, #060509 100%);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow:hidden;
+  }
+  body{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:28px;
+    -webkit-user-select:none;
+    user-select:none;
+  }
+
+  /* The stage holds three stacked layers. Only transform and opacity ever
+     change on them, which the browser can animate on the graphics card
+     without redrawing anything, so the motion stays smooth on any device. */
+  .stage{
+    position:relative;
+    width:min(380px, 78vw);
+    height:min(380px, 78vw);
+  }
+  .layer{
+    position:absolute;
+    inset:0;
+    will-change: transform, opacity;
+    transform: translateZ(0);
+  }
+  .glow{
+    inset:-22%;
+    background: radial-gradient(circle at center,
+      rgba(255,150,80,0.30) 0%,
+      rgba(255,95,120,0.14) 38%,
+      rgba(255,95,120,0) 68%);
+    opacity:0;
+  }
+  .flower{
+    transform: scale(0.4583);
+  }
+  .flower svg{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+  }
+  #bloomSvg{ opacity:0; will-change: opacity; }
+  #restSvg{ will-change: opacity; }
+
+  .cue{
+    text-align:center;
+    min-height:70px;
+  }
+  .word{
+    font-size:2.1rem;
+    font-weight:300;
+    letter-spacing:0.22em;
+    text-transform:uppercase;
+    color:#f7e9cf;
+    opacity:0;
+    transition:opacity 0.9s ease;
+  }
+  .word.show{ opacity:1; }
+  .count{
+    margin-top:8px;
+    font-size:1rem;
+    letter-spacing:0.15em;
+    color:rgba(247,233,207,0.55);
+  }
+  .controls{ display:flex; gap:12px; }
+  button{
+    background:transparent;
+    border:1px solid rgba(247,233,207,0.35);
+    color:#f7e9cf;
+    padding:9px 22px;
+    border-radius:22px;
+    font-size:0.8rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    cursor:pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+  }
+  button:hover{
+    background:rgba(247,233,207,0.1);
+    border-color:rgba(247,233,207,0.6);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage" aria-label="Flower of life breathing animation">
+    <div class="layer glow" id="glow"></div>
+    <div class="layer flower" id="flower">
+      <svg id="restSvg" viewBox="0 0 400 400"></svg>
+      <svg id="bloomSvg" viewBox="0 0 400 400"></svg>
+    </div>
+  </div>
+  <div class="cue">
+    <div class="word" id="word">Inhale</div>
+    <div class="count" id="count">1 / 6s</div>
+  </div>
+  <div class="controls">
+    <button id="toggleBtn" type="button">Pause</button>
+    <button id="resetBtn" type="button">Restart</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const NS = "http://www.w3.org/2000/svg";
+  const INHALE_MS = 6000;
+  const EXHALE_MS = 8000;
+  const CYCLE_MS  = INHALE_MS + EXHALE_MS;
+  const SPLIT     = INHALE_MS / CYCLE_MS;
+
+  // ---- Build the Flower of Life once (19 circles: center + 6 + 12) ----
+  // Drawn at its LARGEST size so it always stays crisp when shrunk.
+  const CX = 200, CY = 200, R = 45.6;
+  const centers = [{x: CX, y: CY, group: 0}];
+  for (let i = 0; i < 6; i++){
+    const a = (i * 60) * Math.PI / 180;
+    centers.push({x: CX + R * Math.cos(a), y: CY + R * Math.sin(a), group: 1});
+  }
+  for (let i = 0; i < 6; i++){
+    const a = (30 + i * 60) * Math.PI / 180;
+    centers.push({x: CX + R * Math.sqrt(3) * Math.cos(a), y: CY + R * Math.sqrt(3) * Math.sin(a), group: 2});
+  }
+  for (let i = 0; i < 6; i++){
+    const a = (i * 60) * Math.PI / 180;
+    centers.push({x: CX + 2 * R * Math.cos(a), y: CY + 2 * R * Math.sin(a), group: 3});
+  }
+
+  // Warm sunrise palette
+  const REST = [247, 233, 207];               // pale gold
+  const BLOOM = {
+    0: [255, 210, 122],                       // gold
+    1: [255, 157, 77],                        // orange
+    2: [255, 111, 97],                        // coral
+    3: [255, 79, 139]                         // pink
+  };
+  const rgb  = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+  const restSvg  = document.getElementById('restSvg');
+  const bloomSvg = document.getElementById('bloomSvg');
+
+  centers.forEach(c => {
+    // Calm, pale-gold line version (visible at the bottom of the breath)
+    const r1 = document.createElementNS(NS, 'circle');
+    r1.setAttribute('cx', c.x);
+    r1.setAttribute('cy', c.y);
+    r1.setAttribute('r', R);
+    r1.setAttribute('fill', rgba(REST, 0.04));
+    r1.setAttribute('stroke', rgb(REST));
+    r1.setAttribute('stroke-width', '2.4');
+    restSvg.appendChild(r1);
+
+    // Full-color blossom version (fades in as you inhale)
+    const r2 = document.createElementNS(NS, 'circle');
+    r2.setAttribute('cx', c.x);
+    r2.setAttribute('cy', c.y);
+    r2.setAttribute('r', R);
+    r2.setAttribute('fill', rgba(BLOOM[c.group], 0.34));
+    r2.setAttribute('stroke', rgb(BLOOM[c.group]));
+    r2.setAttribute('stroke-width', '2.8');
+    bloomSvg.appendChild(r2);
+  });
+
+  // ---- Breathing animation: runs on the browser's compositor ----
+  // Soft in / soft out, like a real breath.
+  const EASE = 'cubic-bezier(0.37, 0, 0.63, 1)';
+  const MIN_SCALE = 0.4583;
+
+  function breathe(el, from, to, prop){
+    const frame = v => prop === 'transform' ? {transform: `scale(${v})`} : {opacity: v};
+    return el.animate([
+      Object.assign(frame(from), {offset: 0,     easing: EASE}),
+      Object.assign(frame(to),   {offset: SPLIT, easing: EASE}),
+      Object.assign(frame(from), {offset: 1})
+    ], { duration: CYCLE_MS, iterations: Infinity });
+  }
+
+  const master = breathe(document.getElementById('flower'), MIN_SCALE, 1, 'transform');
+  const anims = [
+    master,
+    breathe(document.getElementById('bloomSvg'), 0, 1, 'opacity'),
+    breathe(document.getElementById('restSvg'),  1, 0, 'opacity'),
+    breathe(document.getElementById('glow'),     0, 1, 'opacity')
+  ];
+
+  // ---- Text cues (only touches the page when the word/second changes) ----
+  const wordEl  = document.getElementById('word');
+  const countEl = document.getElementById('count');
+  let lastPhase = null, lastSecond = null;
+
+  function showWord(phase){
+    wordEl.textContent = phase === 'inhale' ? 'Inhale' : 'Exhale';
+    wordEl.classList.remove('show');
+    void wordEl.offsetWidth;
+    wordEl.classList.add('show');
+  }
+
+  function tick(){
+    const ms = (master.currentTime || 0) % CYCLE_MS;
+    const phase = ms < INHALE_MS ? 'inhale' : 'exhale';
+    const total = phase === 'inhale' ? INHALE_MS / 1000 : EXHALE_MS / 1000;
+    const into  = phase === 'inhale' ? ms : ms - INHALE_MS;
+    const sec   = Math.min(total, Math.floor(into / 1000) + 1);
+
+    if (phase !== lastPhase){
+      showWord(phase);
+      lastPhase = phase;
+      lastSecond = null;
+    }
+    if (sec !== lastSecond){
+      countEl.textContent = `${sec} / ${total}s`;
+      lastSecond = sec;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // ---- Controls ----
+  const toggleBtn = document.getElementById('toggleBtn');
+  const resetBtn  = document.getElementById('resetBtn');
+  let paused = false;
+
+  toggleBtn.addEventListener('click', () => {
+    if (!paused){
+      anims.forEach(a => a.pause());
+      toggleBtn.textContent = 'Resume';
+    } else {
+      anims.forEach(a => a.play());
+      toggleBtn.textContent = 'Pause';
+    }
+    paused = !paused;
+  });
+
+  resetBtn.addEventListener('click', () => {
+    anims.forEach(a => { a.currentTime = 0; a.play(); });
+    paused = false;
+    toggleBtn.textContent = 'Pause';
+    lastPhase = null;
+  });
+})();
+</script>
+</body>
+</html>
