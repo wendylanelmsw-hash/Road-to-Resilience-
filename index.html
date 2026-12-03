@@ -341,6 +341,18 @@
     .next-step p:last-of-type { margin-bottom: 18px; }
     .next-step .btn { width: 100%; }
     @media (min-width: 640px) { .next-step .btn { width: auto; } }
+    .email-opt {
+      margin: 18px 0 0;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+    .email-opt a {
+      color: var(--sage-deep);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: var(--gold);
+    }
+    .email-opt a:hover { color: var(--charcoal); }
     .setup-note {
       margin: 14px 0 0;
       padding: 10px 12px;
@@ -674,8 +686,13 @@
       // Optional: path or URL to your Road to Resilience logo image.
       // While empty, a text wordmark is shown instead.
       logoSrc: "",
-      ctaLabel: "Book your Free Discovery Call"
+      ctaLabel: "Book your Free Discovery Call",
+      // Optional: the address of your Squarespace "Send me my result" page.
+      // While this is empty, the optional email line is hidden and nothing breaks.
+      emailPageUrl: "https://www.beyondwordshealing.com/quiz-results"
     };
+
+    const HAS_EMAIL_PAGE = !!(CONFIG.emailPageUrl && CONFIG.emailPageUrl.trim() !== "");
 
     /* ==================================================================
        CONTENT
@@ -855,7 +872,7 @@
           '<p class="lead">Take the 3-minute quiz to discover which patterns may be affecting how you’re feeling, and where to start.</p>' +
           '<div class="nav" style="justify-content:flex-start;gap:18px;flex-wrap:wrap">' +
             '<button class="btn" type="button" data-action="begin">Begin</button>' +
-            '<span class="muted">About 3 minutes. No email needed.</span>' +
+            '<span class="muted">' + (HAS_EMAIL_PAGE ? 'About 3 minutes. Email is optional.' : 'About 3 minutes. No email needed.') + '</span>' +
           '</div>' +
           '<p class="notice">' + NOTICE + '</p>' +
         '</section>';
@@ -929,6 +946,10 @@
       const setup = hasUrl ? "" :
         '<p class="setup-note"><strong>Setup note for Wendy:</strong> add your Free Discovery Call link to <code>CONFIG.connectionCallUrl</code> at the top of this file. This note disappears once a link is added.</p>';
 
+      const emailLine = HAS_EMAIL_PAGE
+        ? '<p class="email-opt">Not ready to book? If you would like a few short notes sent to your inbox, you can <a href="' + CONFIG.emailPageUrl + '" target="_blank" rel="noopener">add your email here</a>. Email is optional.</p>'
+        : "";
+
       const otherHtml = others.map(c =>
         '<article class="result-other">' +
           '<h4>' + c.name + '</h4>' +
@@ -950,6 +971,7 @@
               '<p>' + HONEST_NOTE + '</p>' +
               '<a class="btn" id="cta" href="' + href + '"' + (hasUrl ? ' target="_blank" rel="noopener"' : '') + '>' + CONFIG.ctaLabel + '</a>' +
               setup +
+              emailLine +
             '</div>' +
           '</div>' +
           '<div class="others">' +
